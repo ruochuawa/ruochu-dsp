@@ -19,6 +19,8 @@ test('LAB_SUITE 顺序、端口与线上地址与套件约定一致', () => {
       ['ruochu-ctrl', 4189],
       ['ruochu-dsp', 4190],
       ['ruochu-spice', 4191],
+      ['ruochu-cpu', 4192],
+      ['ruochu-power', 4193],
     ],
   );
   assert.equal(LAB_SUITE[5].url, 'https://ruochuawa.github.io/ruochu-dsp/');
