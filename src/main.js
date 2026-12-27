@@ -13,6 +13,13 @@ import {
   synthesize,
 } from './dsp.js';
 import { drawResponse, drawSpectrum, drawTime, drawZPlane, hitZeroPole, zPlaneMap } from './renderer.js';
+import {
+  FROM_LABELS,
+  buildLabUrl,
+  mountSuiteSwitcher,
+  parseDspHandoff,
+  showHandoffBanner,
+} from './suite.js';
 
 const state = {
   preset: 'noisy',
@@ -219,6 +226,29 @@ function bindUi() {
     a.click();
     URL.revokeObjectURL(a.href);
   });
+  $('btn-to-ctrl').addEventListener('click', () => {
+    const fc = state.family === 'iir' ? state.ifc : state.fc;
+    const type = currentMode();
+    window.location.href = buildLabUrl('ruochu-ctrl', {
+      from: 'dsp',
+      filterFc: fc,
+      filterOrder: state.family === 'fir' ? state.order : 2,
+      filterType: type,
+      label: `${state.family.toUpperCase()} ${type} fc=${fc} Hz`,
+    });
+  });
+  $('btn-to-lab').addEventListener('click', () => {
+    const fc = state.family === 'iir' ? state.ifc : state.fc;
+    window.location.href = buildLabUrl('ruochu-lab', {
+      from: 'dsp',
+      tab: 'filter',
+      fc,
+      fs: state.fs,
+      type: currentMode() === 'notch' ? 'bandstop' : currentMode(),
+      taps: state.family === 'fir' ? state.order : 31,
+      label: `${state.family.toUpperCase()} ${currentMode()}`,
+    });
+  });
 
   const zcanvas = $('zplane');
   zcanvas.addEventListener('pointerdown', (ev) => {
@@ -243,10 +273,30 @@ function bindUi() {
   zcanvas.addEventListener('pointercancel', endDrag);
 }
 
+function applyHandoff() {
+  const handoff = parseDspHandoff(window.location.search, state.fs);
+  if (!handoff) return;
+  state.family = 'iir';
+  state.iirMode = handoff.type;
+  state.ifc = Math.min(400, Math.max(5, Math.round(handoff.fc)));
+  if (handoff.Q != null) state.Q = handoff.Q;
+  $('sl-ifc').value = String(state.ifc);
+  $('sl-q').value = String(state.Q);
+  $('iir-modes').querySelectorAll('.chip').forEach((b) => b.classList.toggle('active', b.dataset.mode === state.iirMode));
+  const src = FROM_LABELS[handoff.from] || handoff.from;
+  const mappedNote = handoff.mapped || Math.abs(state.ifc - handoff.fc) >= 0.5
+    ? `原 fc = ${Number(handoff.originalFc).toFixed(1)} Hz，已映射为 ${state.ifc} Hz`
+    : `fc = ${state.ifc} Hz`;
+  const qNote = handoff.Q != null ? `，Q = ${handoff.Q}` : '';
+  showHandoffBanner(`🔗 已从 ${src} 导入：${handoff.label || handoff.type} ${mappedNote}${qNote}`);
+}
+
 function boot() {
   bindUi();
+  mountSuiteSwitcher(document.querySelector('.top-actions'), 'ruochu-dsp');
+  applyHandoff();
   syncLabels();
-  setFamily('fir');
+  setFamily(state.family);
 }
 
 boot();
