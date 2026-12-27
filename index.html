@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="若初数字信号处理与滤波器实时实验室：合成信号、设计 FIR/IIR 滤波器，并对照时域、频谱、零极点与频响。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='15' fill='%23081220'/%3E%3Cpath d='M10 34h8l6-16 8 28 6-18h16' fill='none' stroke='%2338bdf8' stroke-width='4' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='48' cy='20' r='4' fill='%23fbbf24'/%3E%3C/svg%3E" />
+  <title>若初数字信号处理与滤波器实时实验室 · Ruochu DSP</title>
+  <link rel="stylesheet" href="./src/style.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">D</div>
+      <div>
+        <h1>若初数字信号处理与滤波器实时实验室</h1>
+        <p>信号合成 · FIR / IIR · FFT 频谱 · Z 平面零极点</p>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button id="btn-run" class="btn btn-primary" type="button">重新计算</button>
+      <button id="btn-stable" class="btn" type="button">拉回稳定区</button>
+      <button id="btn-copy" class="btn" type="button">复制 filter_coeffs.h</button>
+      <button id="btn-download" class="btn" type="button">下载头文件</button>
+    </div>
+  </header>
+
+  <section class="metrics">
+    <div class="metric"><span>采样率 fs</span><b id="m-fs">1000 Hz</b></div>
+    <div class="metric"><span>频谱峰值</span><b id="m-peak">—</b></div>
+    <div class="metric"><span>目标频点衰减</span><b id="m-atten">—</b></div>
+    <div class="metric"><span>最大极点半径</span><b id="m-radius">—</b></div>
+  </section>
+
+  <main class="layout">
+    <aside class="card stack">
+      <div>
+        <div class="sec-title">信号预设</div>
+        <div class="chip-grid" id="preset-btns">
+          <button class="chip active" data-preset="noisy" type="button">双音含噪</button>
+          <button class="chip" data-preset="chirp" type="button">线性扫频</button>
+          <button class="chip" data-preset="square" type="button">方波谐波</button>
+          <button class="chip" data-preset="impulse" type="button">单位冲激</button>
+        </div>
+      </div>
+
+      <div class="stack">
+        <div class="sec-title">信号参数</div>
+        <label class="field"><span>采样率 fs（Hz） <strong id="val-fs">1000</strong></span><input id="sl-fs" type="range" min="200" max="4000" step="50" value="1000" /></label>
+        <label class="field"><span>有用频率（Hz） <strong id="val-f0">8</strong></span><input id="sl-f0" type="range" min="2" max="80" step="1" value="8" /></label>
+        <label class="field"><span>工频干扰（Hz） <strong id="val-fmains">50</strong></span><input id="sl-fmains" type="range" min="40" max="70" step="1" value="50" /></label>
+        <label class="field"><span>高频噪声频率（Hz） <strong id="val-fnoise">180</strong></span><input id="sl-fnoise" type="range" min="80" max="400" step="1" value="180" /></label>
+        <label class="field"><span>噪声强度 <strong id="val-noise">0.18</strong></span><input id="sl-noise" type="range" min="0" max="0.6" step="0.01" value="0.18" /></label>
+      </div>
+
+      <div class="stack">
+        <div class="sec-title">滤波器类型</div>
+        <div class="chip-row" id="family-btns">
+          <button class="chip active" data-family="fir" type="button">FIR 窗函数</button>
+          <button class="chip" data-family="iir" type="button">IIR Biquad</button>
+        </div>
+        <div class="chip-grid" id="fir-modes">
+          <button class="chip active" data-mode="lowpass" type="button">低通</button>
+          <button class="chip" data-mode="highpass" type="button">高通</button>
+          <button class="chip" data-mode="bandpass" type="button">带通</button>
+          <button class="chip" data-mode="bandstop" type="button">带阻</button>
+        </div>
+        <div class="chip-grid hidden" id="iir-modes">
+          <button class="chip" data-mode="lowpass" type="button">Lowpass</button>
+          <button class="chip" data-mode="highpass" type="button">Highpass</button>
+          <button class="chip" data-mode="bandpass" type="button">Bandpass</button>
+          <button class="chip active" data-mode="notch" type="button">Notch 50Hz</button>
+        </div>
+      </div>
+
+      <div class="stack" id="fir-params">
+        <div class="sec-title">FIR 参数</div>
+        <div class="chip-row" id="win-btns">
+          <button class="chip" data-win="rect" type="button">矩形</button>
+          <button class="chip" data-win="hann" type="button">Hann</button>
+          <button class="chip active" data-win="hamming" type="button">Hamming</button>
+          <button class="chip" data-win="blackman" type="button">Blackman</button>
+        </div>
+        <label class="field"><span>阶数 N（奇数） <strong id="val-order">31</strong></span><input id="sl-order" type="range" min="9" max="65" step="2" value="31" /></label>
+        <label class="field"><span>截止频率 fc（Hz） <strong id="val-fc">80</strong></span><input id="sl-fc" type="range" min="5" max="400" step="1" value="80" /></label>
+        <label class="field" id="fc2-field"><span>第二截止频率（Hz） <strong id="val-fc2">180</strong></span><input id="sl-fc2" type="range" min="20" max="450" step="1" value="180" /></label>
+      </div>
+
+      <div class="stack hidden" id="iir-params">
+        <div class="sec-title">IIR 参数</div>
+        <label class="field"><span>中心 / 截止频率（Hz） <strong id="val-ifc">50</strong></span><input id="sl-ifc" type="range" min="5" max="400" step="1" value="50" /></label>
+        <label class="field"><span>品质因数 Q <strong id="val-q">8.0</strong></span><input id="sl-q" type="range" min="0.3" max="20" step="0.1" value="8" /></label>
+      </div>
+
+      <p class="hint" id="status-text">在右侧 Z 平面拖拽零点（○）或极点（×）。极点半径达到 1 时会标红。</p>
+    </aside>
+
+    <section class="stage-wrap">
+      <div class="scene-banner">
+        <strong id="scene-title">FIR 低通 · Hamming 窗</strong>
+        <span id="scene-live">等待计算</span>
+      </div>
+      <div class="quad">
+        <div class="sub-card">
+          <div class="sec-title">时域：原始输入 vs 滤波输出</div>
+          <canvas id="time" width="640" height="240"></canvas>
+        </div>
+        <div class="sub-card">
+          <div class="sec-title">频谱对比（dB）</div>
+          <canvas id="spectrum" width="640" height="240"></canvas>
+        </div>
+        <div class="sub-card">
+          <div class="sec-title">Z 平面零极点 · 可拖拽</div>
+          <canvas id="zplane" width="640" height="280"></canvas>
+        </div>
+        <div class="sub-card">
+          <div class="sec-title">幅频 / 相频响应 · −3 dB</div>
+          <canvas id="response" width="640" height="280"></canvas>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="dot dot-in"></i>原始输入</span>
+        <span><i class="dot dot-out"></i>滤波输出</span>
+        <span><i class="dot dot-z"></i>零点</span>
+        <span><i class="dot dot-p"></i>极点</span>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
